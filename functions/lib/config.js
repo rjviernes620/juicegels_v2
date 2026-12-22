@@ -93,6 +93,17 @@ export const CONFIG = {
     get CLOUDFLARE_TURNSTILE_SECRET_KEY() {
         return readSecret("cloudflare_turnstile_secret_key", "CLOUDFLARE_TURNSTILE_SECRET_KEY");
     },
+    STOREFRONT_URL: process.env.STOREFRONT_URL || "https://juicegels.com",
+    STUDIO_URL: process.env.STUDIO_URL || "https://juicegels-productalpha.web.app",
+    get DISCORD_PUBLIC_KEY() {
+        return readSecret("discord_public_key", "DISCORD_PUBLIC_KEY");
+    },
+    get DISCORD_STATUS_WEBHOOK_URL() {
+        return readSecret("discord_status_webhook_url", "DISCORD_STATUS_WEBHOOK_URL");
+    },
+    get DISCORD_STATUS_MESSAGE_ID() {
+        return readSecret("discord_status_message_id", "DISCORD_STATUS_MESSAGE_ID");
+    },
     FREE_TRACKED48_THRESHOLD_PENCE: 3000,
     NAIL_SIZE_GUIDE_PRODUCT_ID: "JUICEGELS-0286"
 };

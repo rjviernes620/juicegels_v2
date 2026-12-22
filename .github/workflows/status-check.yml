@@ -1,0 +1,157 @@
+name: Daily JuiceGels Status Report
+
+on:
+  schedule:
+    # Runs once every 24 hours at 09:00 UTC
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+jobs:
+  report-status:
+    runs-on: ubuntu-latest
+    env:
+      HEALTH_URL: https://juicegels.com/api/health
+      DISCORD_STATUS_WEBHOOK_URL: ${{ secrets.DISCORD_STATUS_WEBHOOK_URL }}
+      DISCORD_STATUS_MESSAGE_ID: ${{ secrets.DISCORD_STATUS_MESSAGE_ID }}
+
+    steps:
+      - name: Check JuiceGels.com health and update pinned Discord status embed
+        run: |
+          node <<'EOF'
+          const STATUS_META = {
+            operational: { label: "All Systems Operational", emoji: "🟢", color: 0x22c55e },
+            degraded: { label: "Degraded / Maintenance", emoji: "🟡", color: 0xf59e0b },
+            outage: { label: "Service Outage Detected", emoji: "🔴", color: 0xef4444 }
+          };
+
+          const healthUrl = process.env.HEALTH_URL || "https://juicegels.com/api/health";
+          const webhookUrl = (process.env.DISCORD_STATUS_WEBHOOK_URL || "").trim();
+          const messageId = (process.env.DISCORD_STATUS_MESSAGE_ID || "").trim();
+
+          if (!webhookUrl) {
+            console.error("Missing DISCORD_STATUS_WEBHOOK_URL secret.");
+            process.exit(1);
+          }
+
+          let report;
+          try {
+            const res = await fetch(healthUrl, {
+              headers: { "User-Agent": "JuiceGels-StatusCron/1.0" }
+            });
+            const bodyText = await res.text();
+            try {
+              report = JSON.parse(bodyText);
+            } catch {
+              report = {
+                overallStatus: "outage",
+                timestamp: new Date().toISOString(),
+                maintenanceMode: false,
+                stripeMode: "unknown",
+                checks: [
+                  {
+                    name: "Health API",
+                    target: healthUrl,
+                    status: "outage",
+                    latencyMs: 0,
+                    httpStatus: res.status,
+                    detail: `HTTP ${res.status}`,
+                    diagnostics: `Non-JSON response from ${healthUrl}: ${bodyText.slice(0, 180)}`
+                  }
+                ]
+              };
+            }
+          } catch (err) {
+            report = {
+              overallStatus: "outage",
+              timestamp: new Date().toISOString(),
+              maintenanceMode: false,
+              stripeMode: "unknown",
+              checks: [
+                {
+                  name: "Health API",
+                  target: healthUrl,
+                  status: "outage",
+                  latencyMs: 0,
+                  detail: "Unreachable",
+                  diagnostics: String(err?.cause?.message || err?.message || err)
+                }
+              ]
+            };
+          }
+
+          const meta = STATUS_META[report.overallStatus] || STATUS_META.outage;
+          const checks = Array.isArray(report.checks) ? report.checks : [];
+
+          const fields = checks.map((c) => ({
+            name: `${(STATUS_META[c.status] || STATUS_META.outage).emoji} ${c.name}`,
+            value: `${c.detail}\n\`${c.latencyMs ?? 0}ms\``,
+            inline: true
+          }));
+
+          if (report.overallStatus !== "operational") {
+            const affected = checks.filter((c) => c.status !== "operational");
+            if (affected.length) {
+              const details = affected
+                .map((c) => {
+                  const emoji = (STATUS_META[c.status] || STATUS_META.outage).emoji;
+                  const statusLabel = c.httpStatus ? `HTTP ${c.httpStatus} • ` : "";
+                  const reason = c.diagnostics || c.detail || "Unknown issue";
+                  return `${emoji} **${c.name}** (\`${c.target || healthUrl}\`)\n↳ ${statusLabel}${reason} (\`${c.latencyMs ?? 0}ms\`)`;
+                })
+                .join("\n\n");
+
+              fields.push({
+                name: "⚠️ Issue Details",
+                value: details.length <= 1024 ? details : `${details.slice(0, 1023)}…`,
+                inline: false
+              });
+            }
+          }
+
+          const embed = {
+            title: `${meta.emoji} JuiceGels Status — ${meta.label}`,
+            url: "https://juicegels.com",
+            color: meta.color,
+            description: `**Maintenance Mode:** ${report.maintenanceMode ? "ON" : "OFF"}  •  **Stripe Mode:** \`${String(report.stripeMode || "unknown").toUpperCase()}\``,
+            fields,
+            footer: { text: "Daily scheduled check (GitHub Actions) • juicegels.com" },
+            timestamp: report.timestamp || new Date().toISOString()
+          };
+
+          const baseUrl = webhookUrl.split("?")[0];
+          const payload = JSON.stringify({ embeds: [embed] });
+
+          if (messageId) {
+            const patchRes = await fetch(`${baseUrl}/messages/${messageId}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: payload
+            });
+
+            if (patchRes.ok) {
+              console.log(`Updated pinned Discord message ${messageId} (${report.overallStatus}).`);
+              process.exit(0);
+            }
+
+            if (patchRes.status !== 404) {
+              console.error(`Discord PATCH failed (${patchRes.status}):`, await patchRes.text());
+              process.exit(1);
+            }
+            console.warn(`Message ${messageId} returned 404; posting a new status message.`);
+          }
+
+          const postRes = await fetch(`${baseUrl}?wait=true`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: payload
+          });
+
+          if (!postRes.ok) {
+            console.error(`Discord POST failed (${postRes.status}):`, await postRes.text());
+            process.exit(1);
+          }
+
+          const created = await postRes.json();
+          console.log(`Created new status message ID: ${created.id}`);
+          console.log("Save this ID as the DISCORD_STATUS_MESSAGE_ID GitHub secret (and Firestore system/discord_status.messageId) so future runs edit the same pinned message.");
+          EOF
