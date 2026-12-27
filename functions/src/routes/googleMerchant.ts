@@ -159,7 +159,7 @@ async function handleGoogleMerchantFeed(_req: Request, res: Response): Promise<v
       <g:shipping>
         <g:country>GB</g:country>
         <g:service>Royal Mail Tracked 48</g:service>
-        <g:price>3.00 GBP</g:price>
+        <g:price>1.99 GBP</g:price>
       </g:shipping>
     </item>`);
       } else {
@@ -197,7 +197,7 @@ async function handleGoogleMerchantFeed(_req: Request, res: Response): Promise<v
       <g:shipping>
         <g:country>GB</g:country>
         <g:service>Royal Mail Tracked 48</g:service>
-        <g:price>3.00 GBP</g:price>
+        <g:price>1.99 GBP</g:price>
       </g:shipping>
     </item>`);
           });
@@ -318,7 +318,7 @@ async function handleGoogleMerchantTsv(_req: Request, res: Response): Promise<vo
           "5",
           "2",
           "3",
-          "GB:Royal Mail Tracked 48:3.00 GBP"
+          "GB:Royal Mail Tracked 48:1.99 GBP"
         ].map(escapeTsvField);
 
         rows.push(itemRow.join("\t"));
@@ -357,7 +357,7 @@ async function handleGoogleMerchantTsv(_req: Request, res: Response): Promise<vo
               "5",
               "2",
               "3",
-              "GB:Royal Mail Tracked 48:3.00 GBP"
+              "GB:Royal Mail Tracked 48:1.99 GBP"
             ].map(escapeTsvField);
 
             rows.push(itemRow.join("\t"));

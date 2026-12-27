@@ -137,6 +137,44 @@ function useWindowSize() {
   return windowSize;
 }
 
+function resolveEffectivePath(normalizedPath: string, search: string): string {
+  if (search.startsWith("?/")) {
+    const [pathPart] = search.slice(1).split("&");
+    const redirected = pathPart.startsWith("/") ? pathPart : `/${pathPart}`;
+    return redirected.replace(/\/+$/, "") || "/";
+  }
+  return normalizedPath;
+}
+
+function resolveStaticPageFromPath(effectivePath: string, search: string): Page | null {
+  const params = new URLSearchParams(search);
+  const hasCheckoutSuccessFlag =
+    params.get("checkout") === "success" || params.has("session_id");
+
+  if (
+    effectivePath === "/confirmation" ||
+    effectivePath === "/checkout-success" ||
+    (effectivePath === "/" && hasCheckoutSuccessFlag)
+  ) {
+    return "confirmation";
+  }
+  if (effectivePath === "/basket") return "basket";
+  if (effectivePath === "/about") return "about";
+  if (effectivePath === "/videos") return "videos";
+  if (effectivePath === "/search") return "search";
+  if (effectivePath === "/contact") return "contact";
+  if (effectivePath === "/custom-orders") return "custom-orders";
+  if (effectivePath === "/faq") return "faq";
+  if (effectivePath === "/privacy-policy") return "privacy-policy";
+  if (effectivePath === "/terms-of-service") return "terms-of-service";
+  if (effectivePath === "/shop") return "shop";
+  if (effectivePath === "/" || effectivePath === "/home") return "home";
+  if (effectivePath.startsWith("/product/") || effectivePath.startsWith("/shop/")) {
+    return "product";
+  }
+  return null;
+}
+
 export default function App() {
   const { width } = useWindowSize();
   const isMobile = width < 768;
@@ -151,7 +189,10 @@ export default function App() {
     const path = location.pathname.replace(/\/+$/, "");
     return path || "/";
   }, [location.pathname]);
-  const [page, setPage] = useState<Page>("home");
+  const [page, setPage] = useState<Page>(() => {
+    const initialPath = resolveEffectivePath(normalizedPath, location.search);
+    return resolveStaticPageFromPath(initialPath, location.search) ?? "home";
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   const [selected, setSelected] = useState<Product | null>(null);
   const [selectedShape, setSelectedShape] = useState("");
@@ -394,15 +435,32 @@ export default function App() {
 
 
   useEffect(() => {
-    if (isProductsLoading) return;
+    const effectivePath = resolveEffectivePath(normalizedPath, location.search);
 
-    const redirectedPathFromSearch = (() => {
-      if (!location.search.startsWith("?/")) return "";
+    if (effectivePath.startsWith("/shop/")) {
+      const legacyId = effectivePath.slice("/shop/".length).split("/")[0];
+      if (legacyId) {
+        navigate(`/product/${legacyId}${location.search}`, { replace: true });
+        return;
+      }
+    }
 
-      const [pathPart] = location.search.slice(1).split("&");
-      return pathPart.startsWith("/") ? pathPart : `/${pathPart}`;
-    })();
-    const effectivePath = redirectedPathFromSearch || normalizedPath;
+    const immediatePage = resolveStaticPageFromPath(effectivePath, location.search);
+    if (
+      immediatePage &&
+      immediatePage !== "product" &&
+      immediatePage !== "basket" &&
+      immediatePage !== "confirmation"
+    ) {
+      setPage(immediatePage);
+      return;
+    }
+
+    if (isProductsLoading) {
+      if (immediatePage) setPage(immediatePage);
+      return;
+    }
+
     const routeProductId = (() => {
       if (params.id) return params.id;
 
@@ -675,6 +733,26 @@ export default function App() {
   }, [page, selected, selectedShape, selectedLength]);
 
 
+  const canonicalProductPath = useMemo(() => {
+    if (page !== "product") return undefined;
+    if (selected) {
+      const groupMembers = products.filter(
+        (p) => normalizeGroupKey(p.groupId) === normalizeGroupKey(selected.groupId)
+      );
+      if (groupMembers.length > 0) {
+        const baseProduct = [...groupMembers].sort((a, b) =>
+          a.id.localeCompare(b.id, undefined, { numeric: true })
+        )[0];
+        return `/product/${getProductRouteId(baseProduct)}`;
+      }
+      return `/product/${getProductRouteId(selected)}`;
+    }
+    const effectivePath = resolveEffectivePath(normalizedPath, location.search);
+    if (effectivePath.startsWith("/product/")) return effectivePath;
+    if (params.id) return `/product/${params.id}`;
+    return undefined;
+  }, [location.search, normalizedPath, page, params.id, products, selected]);
+
   // Dynamic SEO: update title, meta tags, OG, canonical, and structured data per page
   useSEO({
     page,
@@ -687,10 +765,7 @@ export default function App() {
       page === "product" && selected ? (selected.detailImage || selected.image) : undefined,
     productPrice:
       page === "product" && selected ? selected.price : undefined,
-    productPath:
-      page === "product" && selected
-        ? `/product/${getProductRouteId(selected)}`
-        : undefined,
+    productPath: canonicalProductPath,
   });
 
 
@@ -1361,20 +1436,25 @@ export default function App() {
         {/* Drawer Links */}
         <nav style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {[
-            { label: "Home", icon: "🌸", onClick: () => { navigate("/"); setMenuOpen(false); } },
-            { label: "Shop Sets", icon: "✨", onClick: () => { navigate("/shop"); setMenuOpen(false); } },
-            { label: "Search Sets", icon: "🔍", onClick: () => { navigate("/search"); setMenuOpen(false); } },
-            { label: "Custom Orders", icon: "💅", onClick: () => { navigate("/custom-orders"); setMenuOpen(false); } },
-            { label: "Nail Videos", icon: "🎬", onClick: () => { navigate("/videos"); setMenuOpen(false); } },
-            { label: "About JuiceGels", icon: "📖", onClick: () => { navigate("/about"); setMenuOpen(false); } },
-            { label: "FAQ", icon: "❓", onClick: () => { navigate("/faq"); setMenuOpen(false); } },
-            { label: "Contact Us", icon: "✉️", onClick: () => { navigate("/contact"); setMenuOpen(false); } },
-            { label: "Nail Sizing Guide", icon: "📏", onClick: () => { navigate("/product/JUICEGELS-0286"); setMenuOpen(false); } },
-            { label: "Shopping Basket", icon: "🛒", onClick: () => { if (page === "preorder") { setPage("basket"); } else { navigate(currentBasketUrl(cart)); } setMenuOpen(false); } },
+            { label: "Home", icon: "🌸", href: "/", onClick: () => { navigate("/"); setMenuOpen(false); } },
+            { label: "Shop Sets", icon: "✨", href: "/shop", onClick: () => { navigate("/shop"); setMenuOpen(false); } },
+            { label: "Search Sets", icon: "🔍", href: "/search", onClick: () => { navigate("/search"); setMenuOpen(false); } },
+            { label: "Custom Orders", icon: "💅", href: "/custom-orders", onClick: () => { navigate("/custom-orders"); setMenuOpen(false); } },
+            { label: "Nail Videos", icon: "🎬", href: "/videos", onClick: () => { navigate("/videos"); setMenuOpen(false); } },
+            { label: "About JuiceGels", icon: "📖", href: "/about", onClick: () => { navigate("/about"); setMenuOpen(false); } },
+            { label: "FAQ", icon: "❓", href: "/faq", onClick: () => { navigate("/faq"); setMenuOpen(false); } },
+            { label: "Contact Us", icon: "✉️", href: "/contact", onClick: () => { navigate("/contact"); setMenuOpen(false); } },
+            { label: "Nail Sizing Guide", icon: "📏", href: "/product/JUICEGELS-0286", onClick: () => { navigate("/product/JUICEGELS-0286"); setMenuOpen(false); } },
+            { label: "Shopping Basket", icon: "🛒", href: "/basket", onClick: () => { if (page === "preorder") { setPage("basket"); } else { navigate(currentBasketUrl(cart)); } setMenuOpen(false); } },
           ].map((item, idx) => (
-            <button
+            <a
               key={idx}
-              onClick={item.onClick}
+              href={item.href}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                item.onClick();
+              }}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -1391,13 +1471,15 @@ export default function App() {
                 transition: "background 0.2s ease",
                 overflow: "hidden",
                 width: "100%",
+                textDecoration: "none",
+                boxSizing: "border-box",
               }}
               onMouseEnter={(e) => { e.currentTarget.style.background = "#ffd6e9"; }}
               onMouseLeave={(e) => { e.currentTarget.style.background = "#e0a2b4"; }}
             >
               <span style={{ fontSize: 16, flexShrink: 0 }}>{item.icon}</span>
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{item.label}</span>
-            </button>
+            </a>
           ))}
         </nav>
 
@@ -1525,20 +1607,25 @@ export default function App() {
               <div style={{ flex: "0 0 auto", display: "flex", justifyContent: "center" }}>
                 <nav style={{ display: "flex", gap: 18, alignItems: "center" }}>
                   {[
-                    { label: "Home", pageKey: "home", onClick: () => navigate("/") },
-                    { label: "Shop", pageKey: "shop", onClick: () => navigate("/shop") },
-                    { label: "Search Sets", pageKey: "search", onClick: () => navigate("/search") },
-                    { label: "Custom Orders", pageKey: "custom-orders", onClick: () => navigate("/custom-orders") },
-                    { label: "Nail Videos", pageKey: "videos", onClick: () => navigate("/videos") },
-                    { label: "About", pageKey: "about", onClick: () => navigate("/about") },
-                    { label: "FAQ", pageKey: "faq", onClick: () => navigate("/faq") },
-                    { label: "Contact", pageKey: "contact", onClick: () => navigate("/contact") },
+                    { label: "Home", pageKey: "home", href: "/" },
+                    { label: "Shop", pageKey: "shop", href: "/shop" },
+                    { label: "Search Sets", pageKey: "search", href: "/search" },
+                    { label: "Custom Orders", pageKey: "custom-orders", href: "/custom-orders" },
+                    { label: "Nail Videos", pageKey: "videos", href: "/videos" },
+                    { label: "About", pageKey: "about", href: "/about" },
+                    { label: "FAQ", pageKey: "faq", href: "/faq" },
+                    { label: "Contact", pageKey: "contact", href: "/contact" },
                   ].map((link) => {
                     const isActive = page === link.pageKey || (link.pageKey === "shop" && page === "product");
                     return (
-                      <button
+                      <a
                         key={link.label}
-                        onClick={link.onClick}
+                        href={link.href}
+                        onClick={(e) => {
+                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                          e.preventDefault();
+                          navigate(link.href);
+                        }}
                         style={{
                           background: "none",
                           border: "none",
@@ -1549,6 +1636,7 @@ export default function App() {
                           padding: "4px 6px",
                           transition: "all 0.2s ease",
                           position: "relative",
+                          textDecoration: "none",
                         }}
                         onMouseEnter={(e) => { e.currentTarget.style.color = "#ffffff"; }}
                         onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.color = "#ffd6e9"; }}
@@ -1565,7 +1653,7 @@ export default function App() {
                             borderRadius: 1
                           }} />
                         )}
-                      </button>
+                      </a>
                     );
                   })}
                 </nav>
@@ -1602,8 +1690,8 @@ export default function App() {
         <CheckoutProgressBar page={page} setPage={setPage} />
       )}
 
-      {/* ── Home ── */}
-      {isProductsLoading && (
+      {/* ── Product-dependent loading state ── */}
+      {isProductsLoading && (page === "home" || page === "shop" || (page === "product" && !selected)) && (
         <main style={{ padding: "48px 20px", textAlign: "center" }}>
           <p style={{ color: "#fff5f7", fontSize: 14 }}>Loading products...</p>
         </main>
@@ -1788,34 +1876,30 @@ export default function App() {
             <p style={{ fontFamily: "'Lobster', serif", fontSize: 32, color: "#f86ca5", margin: "0 0 8px" }}>Juice Gels</p>
             <p style={{ fontSize: 12, color: "#4f444a", margin: "0 0 16px" }}>Handmade with love🌸</p>
             <div style={{ display: "flex", justifyContent: "center", gap: 10, rowGap: 8, fontSize: 13, alignItems: "center", flexWrap: "wrap", maxWidth: 600, margin: "0 auto" }}>
-              <button onClick={() => navigate("/about")} style={{ background: "none", border: "none", color: "#c4597d", cursor: "pointer", fontWeight: 500, fontSize: 13, textDecoration: "underline", padding: 0, whiteSpace: "nowrap" }}>
-                About Her
-              </button>
-              <span style={{ color: "rgba(212, 84, 122, 0.18)", lineHeight: 1 }}>|</span>
-              <button onClick={() => navigate("/faq")} style={{ background: "none", border: "none", color: "#c4597d", cursor: "pointer", fontWeight: 500, fontSize: 13, textDecoration: "underline", padding: 0, whiteSpace: "nowrap" }}>
-                FAQ
-              </button>
-              <span style={{ color: "rgba(212, 84, 122, 0.18)", lineHeight: 1 }}>|</span>
-              <button onClick={() => navigate("/custom-orders")} style={{ background: "none", border: "none", color: "#c4597d", cursor: "pointer", fontWeight: 500, fontSize: 13, textDecoration: "underline", padding: 0, whiteSpace: "nowrap" }}>
-                Custom Orders
-              </button>
-              <span style={{ color: "rgba(212, 84, 122, 0.18)", lineHeight: 1 }}>|</span>
-              <button onClick={() => navigate("/contact")} style={{ background: "none", border: "none", color: "#c4597d", cursor: "pointer", fontWeight: 500, fontSize: 13, textDecoration: "underline", padding: 0, whiteSpace: "nowrap" }}>
-                Contact Us
-              </button>
-              <span style={{ color: "rgba(212, 84, 122, 0.18)", lineHeight: 1 }}>|</span>
-              <button onClick={() => navigate("/videos")} style={{ background: "none", border: "none", color: "#c4597d", cursor: "pointer", fontWeight: 500, fontSize: 13, textDecoration: "underline", padding: 0, whiteSpace: "nowrap" }}>
-                Videos
-              </button>
-              <span style={{ color: "rgba(212, 84, 122, 0.18)", lineHeight: 1 }}>|</span>
-              <button onClick={() => navigate("/privacy-policy")} style={{ background: "none", border: "none", color: "#c4597d", cursor: "pointer", fontWeight: 500, fontSize: 13, textDecoration: "underline", padding: 0, whiteSpace: "nowrap" }}>
-                Privacy Policy
-              </button>
-              <span style={{ color: "rgba(212, 84, 122, 0.18)", lineHeight: 1 }}>|</span>
-              <button onClick={() => navigate("/terms-of-service")} style={{ background: "none", border: "none", color: "#c4597d", cursor: "pointer", fontWeight: 500, fontSize: 13, textDecoration: "underline", padding: 0, whiteSpace: "nowrap" }}>
-                Terms of Service
-              </button>
-
+              {[
+                { label: "About Her", href: "/about" },
+                { label: "FAQ", href: "/faq" },
+                { label: "Custom Orders", href: "/custom-orders" },
+                { label: "Contact Us", href: "/contact" },
+                { label: "Videos", href: "/videos" },
+                { label: "Privacy Policy", href: "/privacy-policy" },
+                { label: "Terms of Service", href: "/terms-of-service" },
+              ].map((item, idx) => (
+                <span key={item.href} style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+                  {idx > 0 && <span style={{ color: "rgba(212, 84, 122, 0.18)", lineHeight: 1 }}>|</span>}
+                  <a
+                    href={item.href}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                      e.preventDefault();
+                      navigate(item.href);
+                    }}
+                    style={{ background: "none", border: "none", color: "#c4597d", cursor: "pointer", fontWeight: 500, fontSize: 13, textDecoration: "underline", padding: 0, whiteSpace: "nowrap" }}
+                  >
+                    {item.label}
+                  </a>
+                </span>
+              ))}
             </div>
             <p style={{ fontSize: 11, color: "#4f444a", marginTop: 24, opacity: 0.8 }}>
               &copy; {new Date().getFullYear()} Juice Gels. All rights reserved. Website by <a href="https://rjviernes.tech" target="_blank" rel="noopener noreferrer" style={{ color: "#c4597d", textDecoration: "underline" }}>Roel</a>

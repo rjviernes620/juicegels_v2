@@ -14,6 +14,24 @@
   <meta name="author" content="JuiceGels" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <link rel="canonical" href="https://juicegels.com/" />
+  <script>
+    (function () {
+      try {
+        var rawPath = (window.location && window.location.pathname) || "/";
+        if (window.location && window.location.search && window.location.search.indexOf("?/") === 0) {
+          var redirected = window.location.search.slice(1).split("&")[0] || "/";
+          rawPath = redirected.charAt(0) === "/" ? redirected : "/" + redirected;
+        }
+        var cleanPath = rawPath.replace(/\/+$/, "") || "/";
+        if (cleanPath.indexOf("/shop/") === 0) {
+          cleanPath = "/product/" + cleanPath.slice("/shop/".length);
+        }
+        var canonicalHref = "https://juicegels.com" + (cleanPath === "/home" ? "/" : cleanPath);
+        var linkEl = document.querySelector('link[rel="canonical"]');
+        if (linkEl) linkEl.setAttribute("href", canonicalHref);
+      } catch (e) {}
+    })();
+  </script>
 
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
@@ -59,7 +77,7 @@
       "description": "Handmade press-on gel nails. Premium quality, unique designs, easy application.",
       "sameAs": [
         "https://www.instagram.com/juicegels",
-        "https://www.tiktok.com/@juicegels"
+        "https://www.tiktok.com/@juice.gels"
       ],
       "potentialAction": {
         "@type": "SearchAction",
@@ -133,7 +151,7 @@
       window.process = { env: {} };
     }
   </script>
-  <script type="module" crossorigin src="/assets/index-CfwEmKDD.js"></script>
+  <script type="module" crossorigin src="/assets/index-DmUQrUGg.js"></script>
   <link rel="stylesheet" crossorigin href="/assets/index-CDKtVIfb.css">
 </head>
 

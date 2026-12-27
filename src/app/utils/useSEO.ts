@@ -11,7 +11,11 @@ interface SEOConfig {
   description: string;
   path: string;
   ogType?: string;
+  robots?: string;
 }
+
+const DEFAULT_ROBOTS = "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
+const NOINDEX_ROBOTS = "noindex, nofollow";
 
 const BASE_URL = "https://juicegels.com";
 const SITE_NAME = "JuiceGels";
@@ -66,17 +70,31 @@ const PAGE_SEO: Record<string, SEOConfig> = {
       "Create your dream nail set with JuiceGels custom orders. Choose your shape, length, and design for a one-of-a-kind handmade press-on gel nail set.",
     path: "/custom-orders",
   },
+  "privacy-policy": {
+    title: "Privacy Policy | JuiceGels",
+    description:
+      "Read JuiceGels' privacy policy covering how we handle customer information, orders, cookies, and data protection.",
+    path: "/privacy-policy",
+  },
+  "terms-of-service": {
+    title: "Terms of Service | JuiceGels",
+    description:
+      "Review JuiceGels' terms of service for ordering handmade press-on gel nails, custom designs, shipping, and returns.",
+    path: "/terms-of-service",
+  },
   basket: {
     title: "Shopping Basket | JuiceGels",
     description:
       "Review your JuiceGels shopping basket and proceed to checkout. Handmade press-on gel nails delivered to your door.",
     path: "/basket",
+    robots: NOINDEX_ROBOTS,
   },
   preorder: {
     title: "Checkout | JuiceGels",
     description:
       "Complete your JuiceGels order. Secure checkout for handmade press-on gel nails.",
     path: "/basket",
+    robots: NOINDEX_ROBOTS,
   },
   product: {
     title: "Product | JuiceGels – Press-On Gel Nails",
@@ -90,6 +108,7 @@ const PAGE_SEO: Record<string, SEOConfig> = {
     description:
       "Thank you for your JuiceGels order! Your handmade press-on gel nails are on their way.",
     path: "/confirmation",
+    robots: NOINDEX_ROBOTS,
   },
 };
 
@@ -170,6 +189,7 @@ export function useSEO({
 
     // Update meta tags
     setMetaTag("name", "description", description);
+    setMetaTag("name", "robots", config.robots ?? DEFAULT_ROBOTS);
 
     // Update canonical
     setCanonical(canonicalUrl);
@@ -204,7 +224,7 @@ export function useSEO({
         },
         offers: {
           "@type": "Offer",
-          price: (productPrice / 100).toFixed(2),
+          price: productPrice.toFixed(2),
           priceCurrency: "GBP",
           availability: "https://schema.org/InStock",
           url: canonicalUrl,

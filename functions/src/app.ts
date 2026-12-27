@@ -6,6 +6,7 @@ import { stripeWebhookRouter } from "./routes/stripeWebhook.js";
 import { shippingWebhookRouter } from "./routes/shippingWebhook.js";
 import { metaCatalogRouter } from "./routes/metaCatalog.js";
 import { googleMerchantRouter } from "./routes/googleMerchant.js";
+import { sitemapRouter } from "./routes/sitemap.js";
 import { discordRouter } from "./routes/discord.js";
 
 import { verifyAppCheck } from "./middleware/appCheck.js";
@@ -46,6 +47,7 @@ export function createApp() {
   app.use(shippingWebhookRouter);
   app.use(metaCatalogRouter);
   app.use(googleMerchantRouter);
+  app.use(sitemapRouter);
   app.use(discordRouter);
 
   // App Check verification for storefront requests
