@@ -697,8 +697,12 @@ export function HomePage({
                     cursor: "pointer",
                     padding: 0,
                     position: "relative",
-                    display: "block",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "flex-start",
+                    alignItems: "stretch",
                     width: "100%",
+                    height: "100%",
                     transition: "transform 0.3s ease, box-shadow 0.3s ease"
                   }}
                   onMouseEnter={(e) => {
@@ -713,11 +717,12 @@ export function HomePage({
                   <ImageWithFallback
                     src={p.image}
                     alt={p.name}
-                    style={{ width: "100%", height: 180, objectFit: "cover", display: "block", background: "#b8395d" }}
+                    style={{ width: "100%", height: 180, objectFit: "cover", display: "block", flexShrink: 0, background: "#b8395d" }}
                   />
                   <div
                     style={{
                       padding: "8px 10px 10px",
+                      flex: 1,
                       background: style ? style.cardGradient : "#fc6587"
                     }}
                   >

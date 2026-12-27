@@ -540,8 +540,12 @@ export function ShopPage({
                       cursor: "pointer",
                       padding: 0,
                       position: "relative",
-                      display: "block",
+                      display: "flex",
+                      flexDirection: "column",
+                      justifyContent: "flex-start",
+                      alignItems: "stretch",
                       width: "100%",
+                      height: "100%",
                       boxShadow: "none",
                       transition: "transform 0.2s ease, box-shadow 0.2s ease"
                     }}
@@ -567,9 +571,10 @@ export function ShopPage({
                     >
                       <Heart size={13} fill={wishlist.includes(p.id) ? "#ffd6e9" : "none"} stroke={wishlist.includes(p.id) ? "#ffd6e9" : "#4f444a"} />
                     </button>
-                    <ImageWithFallback src={p.image} alt={p.name} style={{ width: "100%", height: 160, objectFit: "cover", display: "block", background: "#b8395d" }} />
+                    <ImageWithFallback src={p.image} alt={p.name} style={{ width: "100%", height: 160, objectFit: "cover", display: "block", flexShrink: 0, background: "#b8395d" }} />
                     <div style={{
                       padding: "8px 10px 10px",
+                      flex: 1,
                       background: style ? style.cardGradient : "transparent"
                     }}>
                       {p.collection && style && (
@@ -1092,7 +1097,7 @@ export function ProductDetailPage({
                   borderRadius: 10,
                   padding: "10px 14px",
                   fontSize: 12,
-                  color: "#4f444a",
+                  color: "#ffffff",
                   lineHeight: 1.5
                 }}
               >
@@ -1281,7 +1286,7 @@ export function ProductDetailPage({
                           display: "flex",
                           alignItems: "center",
                           gap: 10,
-                          background: "#ffffff",
+                          background: "#af5a5a",
                           border: `1px solid ${style.border}`,
                           borderRadius: 10,
                           padding: "6px 8px",
@@ -1391,7 +1396,7 @@ export function ProductDetailPage({
                   borderRadius: 10,
                   padding: "10px 14px",
                   fontSize: 12,
-                  color: "#4f444a",
+                  color: "#ffffff",
                   lineHeight: 1.5,
                   margin: "4px 0"
                 }}
@@ -1828,7 +1833,7 @@ export function BasketPage({
                 </div>
               </div>
 
-              <div style={{ background: "#9b6c77ff", borderRadius: 10, padding: "10px 14px", fontSize: 12, color: "#9a646fff", lineHeight: 1.5, marginBottom: 14 }}>
+              <div style={{ background: "#9b6c77ff", borderRadius: 10, padding: "10px 14px", fontSize: 12, color: "#ffffff", lineHeight: 1.5, marginBottom: 14 }}>
                 You will be contacted via Instagram or Email up to 24 hours after payment to confirm your nail sizes.
               </div>
 
