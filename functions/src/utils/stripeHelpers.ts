@@ -164,7 +164,7 @@ export function resolveShippingOption(
   return {
     id: "tracked48",
     label: qualifiesForFreeTracked48 ? "Royal Mail Tracked 48 (Free)" : "Royal Mail Tracked 48",
-    amount_pence: qualifiesForFreeTracked48 ? 0 : 300,
+    amount_pence: qualifiesForFreeTracked48 ? 0 : 199,
     stripe_shipping_rate_id: rateId
   };
 }
