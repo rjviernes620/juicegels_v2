@@ -14,6 +14,11 @@ import { PortableText } from "./PortableText";
 import { TiktokIcon } from "./ui/TiktokIcon";
 import { COUNTRIES } from "../utils/countries";
 import {
+  calculateEstimatedDeliveryDate,
+  getGoogleMerchantId,
+  loadAndRenderGoogleCustomerReviews
+} from "../utils/googleReviews";
+import {
   type NailLength,
   type CartItem,
   type Page,
@@ -2430,6 +2435,8 @@ export function PreorderPage({
 // ── ConfirmationPage Component ──
 export interface ConfirmationPageProps {
   form: FormData;
+  orderId?: string;
+  shippingOptionId?: string;
   confirmationCount: number;
   confirmationItems: CartItem[];
   navigate: (path: string) => void;
@@ -2441,6 +2448,8 @@ export interface ConfirmationPageProps {
 
 export function ConfirmationPage({
   form,
+  orderId,
+  shippingOptionId,
   confirmationCount,
   confirmationItems,
   navigate,
@@ -2449,6 +2458,31 @@ export function ConfirmationPage({
   initialForm,
   isMobile
 }: ConfirmationPageProps) {
+  const gcrRenderedKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const merchantId = getGoogleMerchantId();
+    const cleanOrderId = (orderId || "").trim();
+    const cleanEmail = (form.email || "").trim();
+    const deliveryCountry = (form.country || "GB").trim().toUpperCase();
+    if (!merchantId || !cleanOrderId || !cleanEmail) return;
+
+    const renderKey = `${cleanOrderId}:${cleanEmail}:${deliveryCountry}:${shippingOptionId || ""}`;
+    if (gcrRenderedKeyRef.current === renderKey) return;
+
+    const didRender = loadAndRenderGoogleCustomerReviews({
+      merchant_id: merchantId,
+      order_id: cleanOrderId,
+      email: cleanEmail,
+      delivery_country: deliveryCountry,
+      estimated_delivery_date: calculateEstimatedDeliveryDate(deliveryCountry, new Date(), shippingOptionId),
+      opt_in_style: "CENTER_DIALOG",
+    });
+
+    if (didRender) {
+      gcrRenderedKeyRef.current = renderKey;
+    }
+  }, [orderId, form.email, form.country, shippingOptionId]);
   return (
     <main
       style={{

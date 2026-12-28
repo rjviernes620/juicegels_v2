@@ -47,6 +47,7 @@ import {
   getCouponDisplayName
 } from "./utils/shopHelpers";
 import { lazyRetry } from "./utils/lazyRetry";
+import { extractStripeOrderDetails } from "./utils/googleReviews";
 
 const About = lazyRetry(() => import("./components/About"), "About");
 const Videos = lazyRetry(() => import("./components/Videos"), "Videos");
@@ -232,6 +233,8 @@ export default function App() {
     }
   });
   const [confirmationItems, setConfirmationItems] = useState<CartItem[]>([]);
+  const [confirmationOrderId, setConfirmationOrderId] = useState<string>("");
+  const [confirmationShippingOptionId, setConfirmationShippingOptionId] = useState<string>("");
   const [errors, setErrors] = useState<Partial<FormData>>({});
   const [activeImg, setActiveImg] = useState(0);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -513,6 +516,17 @@ export default function App() {
 
       const sessionId = searchParams.get("session_id");
       const paymentIntentId = searchParams.get("payment_intent");
+      const immediateOrderId = sessionId || paymentIntentId || "";
+
+      if (immediateOrderId) {
+        setConfirmationOrderId(immediateOrderId);
+        if (typeof window !== "undefined" && window.sessionStorage) {
+          window.sessionStorage.setItem("juicegels_confirmation_order_id", immediateOrderId);
+        }
+      } else if (typeof window !== "undefined" && window.sessionStorage) {
+        const cachedOrderId = window.sessionStorage.getItem("juicegels_confirmation_order_id") || "";
+        if (cachedOrderId) setConfirmationOrderId(cachedOrderId);
+      }
 
       // Clean up sensitive Stripe details from browser URL instantly
       if (typeof window !== "undefined" && window.history && window.history.replaceState) {
@@ -527,19 +541,19 @@ export default function App() {
             return res.json();
           })
           .then((data) => {
-            const updatedForm = {
-              firstName: data.firstName || "",
-              lastName: data.lastName || "",
-              email: data.email || "",
-              phone: data.phone || "",
-              address: data.address || "",
-              instagram: data.instagram || "",
-              city: data.city || "",
-              postcode: data.postcode || "",
-              notes: data.notes || "",
-              contactMethod: data.contactMethod || "instagram",
-              country: data.country || "GB",
-            };
+            const { orderId, shippingOptionId: orderShippingId, form: updatedForm } = extractStripeOrderDetails(data);
+            if (orderId) {
+              setConfirmationOrderId(orderId);
+              if (typeof window !== "undefined" && window.sessionStorage) {
+                window.sessionStorage.setItem("juicegels_confirmation_order_id", orderId);
+              }
+            }
+            if (orderShippingId) {
+              setConfirmationShippingOptionId(orderShippingId);
+              if (typeof window !== "undefined" && window.sessionStorage) {
+                window.sessionStorage.setItem("juicegels_confirmation_shipping_option_id", orderShippingId);
+              }
+            }
             if (typeof window !== "undefined" && window.sessionStorage) {
               window.sessionStorage.setItem("juicegels_confirmation_form", JSON.stringify(updatedForm));
             }
@@ -555,19 +569,19 @@ export default function App() {
             return res.json();
           })
           .then((data) => {
-            const updatedForm = {
-              firstName: data.firstName || "",
-              lastName: data.lastName || "",
-              email: data.email || "",
-              phone: data.phone || "",
-              address: data.address || "",
-              instagram: data.instagram || "",
-              city: data.city || "",
-              postcode: data.postcode || "",
-              notes: data.notes || "",
-              contactMethod: data.contactMethod || "instagram",
-              country: data.country || "GB",
-            };
+            const { orderId, shippingOptionId: orderShippingId, form: updatedForm } = extractStripeOrderDetails(data);
+            if (orderId) {
+              setConfirmationOrderId(orderId);
+              if (typeof window !== "undefined" && window.sessionStorage) {
+                window.sessionStorage.setItem("juicegels_confirmation_order_id", orderId);
+              }
+            }
+            if (orderShippingId) {
+              setConfirmationShippingOptionId(orderShippingId);
+              if (typeof window !== "undefined" && window.sessionStorage) {
+                window.sessionStorage.setItem("juicegels_confirmation_shipping_option_id", orderShippingId);
+              }
+            }
             if (typeof window !== "undefined" && window.sessionStorage) {
               window.sessionStorage.setItem("juicegels_confirmation_form", JSON.stringify(updatedForm));
             }
@@ -583,6 +597,8 @@ export default function App() {
             const data = JSON.parse(cachedForm);
             setForm((prev) => ({ ...prev, ...data }));
           }
+          const cachedShippingId = window.sessionStorage.getItem("juicegels_confirmation_shipping_option_id") || "";
+          if (cachedShippingId) setConfirmationShippingOptionId(cachedShippingId);
         } catch { }
       }
 
@@ -1859,6 +1875,8 @@ export default function App() {
         {page === "confirmation" && (
           <ConfirmationPage
             form={form}
+            orderId={confirmationOrderId}
+            shippingOptionId={confirmationShippingOptionId || shippingOptionId}
             confirmationCount={confirmationCount}
             confirmationItems={confirmationItems}
             navigate={navigate}
